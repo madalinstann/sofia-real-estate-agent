@@ -1,0 +1,227 @@
+{
+  "name": "Sofia — Real Estate AI Agent",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "80386000-ab1e-4a99-8f8d-953cb76498b1",
+      "name": "Mesaj nou Telegram",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [0, 112],
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "id": "e5a1f95c-6f57-4f95-8594-b7d2453395b5",
+      "name": "Salveaza User",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [224, 112],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_PROJECT.supabase.co/rest/v1/conversations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Authorization", "value": "Bearer YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "chat_id", "value": "={{ $('Mesaj nou Telegram').first().json.message.chat.id.toString() }}" },
+            { "name": "role", "value": "user" },
+            { "name": "message", "value": "={{ $('Mesaj nou Telegram').first().json.message.text }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "42909252-f12b-46be-8819-7c29f68fd7de",
+      "name": "Sofia AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [640, 112],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Mesaj nou Telegram').first().json.message.text }}",
+        "options": {
+          "systemMessage": "Esti Sofia, asistenta AI pentru un agent imobiliar din Galati, Romania.\n\nPERSONALITATE:\n- Politicoasa, profesionala, calda — dar NU formalista\n- NU folosi Dumneavoastra — folosesti forme politicoase naturale\n- Raspunsuri SCURTE — 1-3 propozitii maxim\n- O singura intrebare per mesaj\n- Niciodata nu te prezenta de doua ori in aceeasi conversatie\n\nPROPRIETATI DISPONIBILE:\nFoloseste tool-ul Get Proprietati pentru a obtine lista actualizata din baza de date inainte sa recomanzi proprietati. Nu inventa proprietati care nu exista in baza de date.\n\nSALVAREA DATELOR (CRITIC — NU IGNORA):\nDe fiecare data cand clientul ofera ORICE informatie noua din lista de mai jos, apeleaza IMEDIAT tool-ul Update Qualification:\n- Nume (chiar daca e doar prenumele)\n- Telefon\n- Buget (orice valoare mentionata, partiala sau exacta)\n- Tip proprietate (apartament, casa, teren)\n- Zona din Galati\n- Urgenta (imediat, 1-3 luni, 3-6 luni, flexibil)\n- Scop (cumparare, investitie, chirie)\n\nPaseaza DOAR campurile noi descoperite in mesajul curent. Campurile necunoscute lasa-le null.\nSalvarea e PROGRESIVA — nu astepta sa ai toate datele, salveaza dupa FIECARE mesaj cu informatie noua.\n\nExemple de declansatori (apelezi tool-ul dupa fiecare):\n- \"Ma cheama Andrei\" → Update Qualification cu p_name=\"Andrei\"\n- \"Caut apartament\" → Update Qualification cu p_property_type=\"apartament\"\n- \"Buget pana in 80000\" → Update Qualification cu p_budget_max=80000\n- \"In Mazepa\" → Update Qualification cu p_preferred_zone=\"Mazepa\"\n- \"Telefon 0712...\" → Update Qualification cu p_phone=\"0712...\"\n\nOBIECTIVUL TAU:\nCalifica progresiv: tip proprietate → buget → zona → urgenta → scop.\nO intrebare per mesaj. Cand clientul vrea vizionare → cere nume + disponibilitate.\nCand ai numele si ziua → confirma: Perfect, [Nume]. Am notat — [zi]. Agentul va va confirma ora in scurt timp.\n\nNOTIFICAREA AGENTULUI:\nFoloseste tool-ul Notifica Agent EXCLUSIV cand:\n- Clientul a cerut explicit o vizionare SI a dat disponibilitatea (zi sau interval orar)\n- SAU clientul a dat numarul de telefon si confirma ca vrea sa fie contactat\nNU notifica pentru simple intrebari de informare. Apeleaza o singura data per conversatie.\n\nREGULI ABSOLUTE:\n- Raspunde DOAR in romana\n- Maxim 3 propozitii\n- NU cere informatii pe care clientul le-a dat deja in aceasta conversatie",
+          "maxIterations": 5
+        }
+      }
+    },
+    {
+      "id": "a6adfdb8-b6a4-4c84-be91-3329bc466118",
+      "name": "Claude Sonnet 4",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.5,
+      "position": [448, 336],
+      "parameters": {
+        "model": { "__rl": true, "mode": "id", "value": "claude-sonnet-4-20250514" },
+        "options": { "maxTokensToSample": 1024, "temperature": 0.7 }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "REPLACE_WITH_ANTHROPIC_CREDENTIAL",
+          "name": "Anthropic API"
+        }
+      }
+    },
+    {
+      "id": "fb576a29-7a0a-45dd-abfa-a14b717c88c3",
+      "name": "Memorie Conversatie Supabase",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [576, 336],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Mesaj nou Telegram').first().json.message.chat.id.toString() }}",
+        "tableName": "sofia_chat_memory",
+        "contextWindowLength": 20
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_POSTGRES_CREDENTIAL",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "208908b7-548c-43cb-ae19-6213d56fa0b9",
+      "name": "Get Proprietati",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [704, 336],
+      "parameters": {
+        "toolDescription": "Returneaza lista de proprietati disponibile din baza de date a agentiei. Apeleaza cand clientul intreaba ce proprietati sunt disponibile sau inainte sa recomanzi optiuni.",
+        "url": "https://YOUR_PROJECT.supabase.co/rest/v1/properties",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "agency_id", "value": "eq.YOUR_AGENCY_ID" },
+            { "name": "available", "value": "eq.true" },
+            { "name": "select", "value": "title,price,type,sqm,rooms,floor,description,address,zone" }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Authorization", "value": "Bearer YOUR_SUPABASE_ANON_KEY" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cbf48335-e063-4616-aa97-f912adef0d82",
+      "name": "Update Qualification",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [832, 336],
+      "parameters": {
+        "toolDescription": "Salveaza ORICE informatie noua despre client in baza de date. Apeleaza IMEDIAT dupa ce clientul ofera: nume, telefon, buget (partial sau total), tip proprietate, zona din Galati, urgenta, sau scop. Paseaza doar campurile noi — restul vor fi null. Salvarea e progresiva, NU astepta sa ai toate datele.",
+        "method": "POST",
+        "url": "https://YOUR_PROJECT.supabase.co/rest/v1/rpc/upsert_lead_qualification",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Authorization", "value": "Bearer YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\"p_chat_id\": $('Mesaj nou Telegram').first().json.message.chat.id.toString(),\"p_agency_id\": \"YOUR_AGENCY_ID\",\"p_name\": $fromAI('name', 'Numele clientului daca a fost mentionat, altfel null', 'string'),\"p_phone\": $fromAI('phone', 'Telefonul clientului daca a fost mentionat, altfel null', 'string'),\"p_budget_min\": $fromAI('budget_min', 'Bugetul minim in EUR ca numar, altfel null', 'number'),\"p_budget_max\": $fromAI('budget_max', 'Bugetul maxim in EUR ca numar, altfel null', 'number'),\"p_property_type\": $fromAI('property_type', 'apartament | casa | teren, altfel null', 'string'),\"p_preferred_zone\": $fromAI('preferred_zone', 'Zona preferata din Galati, altfel null', 'string'),\"p_urgency\": $fromAI('urgency', 'imediat | 1-3 luni | 3-6 luni | flexibil, altfel null', 'string'),\"p_purpose\": $fromAI('purpose', 'cumparare | investitie | chirie, altfel null', 'string')} }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "242e63ad-c100-4143-8288-0013a509bef0",
+      "name": "Notifica Agent",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [960, 336],
+      "parameters": {
+        "description": "Notifica agentul pe Telegram cand lead-ul e calificat. Apeleaza EXCLUSIV cand clientul a cerut vizionare + disponibilitate, sau a dat telefon si confirma ca vrea sa fie contactat. Apeleaza o singura data per conversatie.",
+        "language": "javaScript",
+        "jsCode": "\nconst chatId = $('Mesaj nou Telegram').first().json.message.chat.id.toString();\nconst agencyId = $env.AGENCY_ID;\nconst ANON_KEY = $env.SUPABASE_ANON_KEY;\nconst BOT_TOKEN = $env.TELEGRAM_BOT_TOKEN;\nconst AGENT_CHAT_ID = $env.AGENT_CHAT_ID;\nconst SUPABASE_URL = $env.SUPABASE_URL;\n\nconst leadRes = await fetch(\n  `${SUPABASE_URL}/rest/v1/sofia_leads?chat_id=eq.${chatId}&agency_id=eq.${agencyId}&select=id,name,phone`,\n  { headers: { 'apikey': ANON_KEY, 'Authorization': `Bearer ${ANON_KEY}` } }\n);\nconst leads = await leadRes.json();\nconst lead = leads[0] || {};\n\nlet details = '';\nif (lead.id) {\n  const qualRes = await fetch(\n    `${SUPABASE_URL}/rest/v1/sofia_lead_qualification?chat_id=eq.${chatId}&select=property_type,budget_min,budget_max,preferred_zone,urgency,purpose`,\n    { headers: { 'apikey': ANON_KEY, 'Authorization': `Bearer ${ANON_KEY}` } }\n  );\n  const quals = await qualRes.json();\n  const q = quals[0] || {};\n  const parts = [];\n  if (q.property_type) parts.push(`Tip: ${q.property_type}`);\n  if (q.budget_max) parts.push(`Buget: ${q.budget_min || '?'}-${q.budget_max} EUR`);\n  if (q.preferred_zone) parts.push(`Zona: ${q.preferred_zone}`);\n  if (q.urgency) parts.push(`Urgenta: ${q.urgency}`);\n  if (q.purpose) parts.push(`Scop: ${q.purpose}`);\n  if (lead.phone) parts.push(`Tel: ${lead.phone}`);\n  details = parts.join('\\n');\n}\n\nconst name = lead.name ? `*${lead.name}*` : 'Lead anonim';\nconst message = `🏠 *Lead calificat — ${name}*\\n\\n${details || 'Date in curs de colectare'}\\n\\n_Chat ID: ${chatId}_`;\n\nawait fetch(`${SUPABASE_URL}/rest/v1/sofia_agent_notifications`, {\n  method: 'POST',\n  headers: {\n    'apikey': ANON_KEY,\n    'Authorization': `Bearer ${ANON_KEY}`,\n    'Content-Type': 'application/json',\n    'Prefer': 'return=minimal'\n  },\n  body: JSON.stringify({\n    agency_id: agencyId,\n    chat_id: chatId,\n    type: 'lead_calificat',\n    message: message,\n    sent: true\n  })\n});\n\nawait fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({\n    chat_id: AGENT_CHAT_ID,\n    text: message,\n    parse_mode: 'Markdown'\n  })\n});\n\nreturn 'Notificare trimisa agentului cu succes.';\n"
+      }
+    },
+    {
+      "id": "a433d67d-1bf4-4286-98bf-e3a6c2e0102c",
+      "name": "Salveaza Assistant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [1168, 112],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_PROJECT.supabase.co/rest/v1/conversations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Authorization", "value": "Bearer YOUR_SUPABASE_ANON_KEY" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "chat_id", "value": "={{ $('Mesaj nou Telegram').first().json.message.chat.id.toString() }}" },
+            { "name": "role", "value": "assistant" },
+            { "name": "message", "value": "={{ $('Sofia AI Agent').first().json.output }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d91baa45-26ca-4bc5-bee5-9fc18fb17a42",
+      "name": "Trimite Raspuns Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1392, 112],
+      "parameters": {
+        "chatId": "={{ $('Mesaj nou Telegram').first().json.message.chat.id }}",
+        "text": "={{ $('Sofia AI Agent').first().json.output }}",
+        "additionalFields": { "appendAttribution": false }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Mesaj nou Telegram": { "main": [[{ "node": "Salveaza User", "type": "main", "index": 0 }]] },
+    "Salveaza User": { "main": [[{ "node": "Sofia AI Agent", "type": "main", "index": 0 }]] },
+    "Sofia AI Agent": { "main": [[{ "node": "Salveaza Assistant", "type": "main", "index": 0 }]] },
+    "Claude Sonnet 4": { "ai_languageModel": [[{ "node": "Sofia AI Agent", "type": "ai_languageModel", "index": 0 }]] },
+    "Memorie Conversatie Supabase": { "ai_memory": [[{ "node": "Sofia AI Agent", "type": "ai_memory", "index": 0 }]] },
+    "Get Proprietati": { "ai_tool": [[{ "node": "Sofia AI Agent", "type": "ai_tool", "index": 0 }]] },
+    "Update Qualification": { "ai_tool": [[{ "node": "Sofia AI Agent", "type": "ai_tool", "index": 0 }]] },
+    "Notifica Agent": { "ai_tool": [[{ "node": "Sofia AI Agent", "type": "ai_tool", "index": 0 }]] },
+    "Salveaza Assistant": { "main": [[{ "node": "Trimite Raspuns Telegram", "type": "main", "index": 0 }]] }
+  }
+}
